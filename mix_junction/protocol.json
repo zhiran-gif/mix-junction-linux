@@ -1,0 +1,17 @@
+{
+  "id": "mix-junction-intact-v2.1",
+  "models": {
+    "I": "MixMHCpred 2.2",
+    "II": "MixMHC2pred 2.0.RC"
+  },
+  "thresholds": {
+    "I": 0.5,
+    "II": 1.0
+  },
+  "search": {
+    "seed": 17,
+    "path_trials": 16,
+    "degree_focus": 4,
+    "validation_trials": 72
+  }
+}

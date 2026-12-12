@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>串联方案选择</title>
+<style>
+:root{--bg:#f5f7f6;--navy:#162e36;--muted:#526b73;--line:#d7e2df;--teal:#006c60;--pale:#e7f5ef;--amber:#914502;--sand:#fff3e3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--navy);font:15px/1.65 "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:0 30px 30px}
+header,.row,.actions,.brand,.score,.titles{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.titles{justify-content:space-between}
+header{padding:19px 0;border-bottom:1px solid var(--line);font-size:14px}
+.brand{font-weight:730;letter-spacing:.05em;gap:9px}
+.brand i{height:10px;width:10px;border-radius:50%;background:var(--teal);box-shadow:8px -5px #84b9a6,16px 0 #005548;margin-right:16px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,32px);line-height:1.35;letter-spacing:-.02em}h2{font-size:20px}h3{font-size:16px}
+.titles{padding:25px 0 19px}.sub,small,footer{color:var(--muted);font-size:13px}
+button,a.btn{cursor:pointer;border:1px solid #abbfb9;background:white;border-radius:8px;color:var(--navy);font:inherit;font-size:14px;font-weight:650;padding:9px 16px;display:inline-block;text-decoration:none}
+button:hover,a.btn:hover{border-color:var(--teal);background:#f1f8f5}
+a.btn.primary,button.primary,button.primary:hover,a.btn.primary:hover{background:var(--teal);border-color:var(--teal);color:white}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #4b94cf;outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
+section,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:21px 24px;min-width:0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+.panel .actions{margin-top:auto;padding-top:2px}
+.tag{background:#edf2f2;color:#405b61;font-weight:600;font-size:12px;display:inline-block;padding:3px 10px;border-radius:5px}
+.ok{color:var(--teal);background:var(--pale)}.warn{color:var(--amber);background:var(--sand)}.score{gap:9px;align-items:baseline;padding-top:2px}.score strong{font-size:39px;line-height:1.2;letter-spacing:-.04em;font-weight:730}.score em{font-size:21px;font-weight:500;font-style:normal;letter-spacing:0;color:var(--muted)}
+.track{display:flex;gap:3px;margin:10px 0 0}.track i{flex:1;height:8px;background:#278574;border-radius:2px}.track i.failed{background:#cd6817}
+.note{border-radius:8px;padding:12px 15px;overflow-wrap:anywhere;font-size:14px}
+.note b{display:block;font-size:15px;margin-bottom:3px}
+.quiet{background:#f0f5f4;color:#344e55}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}.tabs button{padding:4px 10px;font-size:13px;border-radius:6px}.tabs button[aria-pressed=true]{background:#e6f4ef;color:#025d52;border-color:#87bbaf}
+section{margin-top:16px}
+details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:13px}
+summary{font-size:14px;font-weight:650;color:var(--teal);cursor:pointer}
+details p,.detail{margin-top:9px;font-size:14px}
+footer{padding:16px 2px 0}code{font:14px/1.7 ui-monospace,"Courier New",monospace;letter-spacing:.045em;overflow-wrap:anywhere}mark{background:#ffe4c4;color:#94410b;border:1px solid #eebd7e;border-radius:3px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;text-align:left}th,td{font-weight:400;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{font-weight:600;color:var(--muted);background:#f5f8f7}
+.gap{margin-top:12px}.stack{display:grid;gap:9px}.actions{gap:9px}.big{padding:8px 0 0;font-weight:650;font-size:16px}.muted{color:var(--muted)}.new{border:1px solid #83b9aa}.wide{display:grid;grid-template-columns:minmax(0,1fr) 1fr;align-items:start;gap:16px}
+[hidden]{display:none!important}a{color:var(--teal)}.over{overflow-x:auto}.over table{min-width:430px}
+@media(max-width:730px){main{padding:0 14px 22px}.grid,.wide{grid-template-columns:minmax(0,1fr)}header{padding:13px 0}section,.panel{padding:17px}.titles{padding:18px 0 13px}.score strong{font-size:34px}.actions>*{flex-grow:1;text-align:center}.row{gap:7px}.track{gap:2px}}
+@media print{body{background:white}main{padding:0}.actions,button,.tabs{display:none}.panel,section{break-inside:avoid}.track i{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand"><i></i>Mix 串联设计</span><span class="sub" id="batch"></span></header>
+<div class="titles"><h1 id="heading"></h1><div id="switcher" class="tabs"></div></div>
+<div id="content"></div>
+<p id="notice" class="gap" role="status" aria-live="polite"></p>
+<footer>通过数来自整链的 I、II 类联合预测。实际免疫应答需要实验验证。<span id="record"></span></footer>
+</main>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+'use strict';
+const d=JSON.parse(document.getElementById('payload').textContent);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const label=s=>esc(s);
+let index=0;
+let compare=Boolean(d.review)&&location.hash!=='#original';
+const ready=d.review?.status==='available';
+const online=location.protocol==='http:'&&location.hostname==='127.0.0.1'&&location.pathname.startsWith('/mix-review/');
+const count=r=>r.total?'<strong>'+r.passed+'<em> / '+r.total+'</em></strong> 个接头预测通过':'单条候选，无接头';
+const metrics=r=>'<div><div class="score">'+count(r)+'</div><div class="track" aria-hidden="true">'+r.junctions.map(j=>'<i class="'+(j.pass?'':'failed')+'"></i>').join('')+'</div></div>';
+const chip=(text,kind='')=>'<span class="tag '+kind+'">'+esc(text)+'</span>';
+function download(r,key,caption,primary=false){
+  const content='>'+key+' passed='+r.passed+'/'+r.total+' source='+d.id+'\n'+r.sequence+'\n';
+  return '<a class="btn '+(primary?'primary':'')+'" data-plan="'+key+'" download="Mix_'+d.id+'_'+key+'.fasta" href="data:text/plain;charset=utf-8,'+encodeURIComponent(content)+'">'+caption+'</a>';
+}
+function alarms(r){
+ const fail=r.junctions.filter(j=>!j.pass);
+ if(!fail.length)return '<div class="note ok">所有接头均通过预测复核。</div>';
+ return fail.map(j=>'<div class="note warn"><b>第 '+j.n+' 个接头　'+label(j.left)+' → '+label(j.right)+'</b>'+
+ [j.I?'I 类 '+j.I+' 项':'',j.II?'II 类 '+j.II+' 项':''].filter(Boolean).join('、')+'预测报警</div>').join('');
+}
+function detail(r,title){
+ const rows=r.junctions.map(j=>'<tr><td>'+j.n+'</td><td>'+esc(j.left)+' → '+esc(j.right)+'</td><td>'+esc(j.i??'—')+'</td><td>'+esc(j.ii??'—')+'</td><td>'+chip(j.pass?'通过':'报警',j.pass?'ok':'warn')+'</td></tr>').join('');
+ return '<details><summary>'+title+' · 接头明细与整链序列</summary><div class="over"><table><thead><tr><th>接头</th><th>相邻候选</th><th>I 类最低 %Rank</th><th>II 类最低 %Rank</th><th>结果</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">新窗口的 I 类 %Rank 低于 0.5 或 II 类低于 1.0 时，接头报警。</p><p><code>'+esc(r.sequence)+'</code></p></details>';
+}
+function original(r,paired){
+ return '<article class="panel"><div class="row"><h2>A　保留原长</h2>'+chip('前五条规则')+'</div>'+
+ metrics(r)+'<p>'+d.size+' 条候选全部保留原长，整链共 '+r.sequence.length+' 个氨基酸。</p>'+
+ '<div class="stack">'+alarms(r)+'</div><div class="actions">'+download(r,'A_'+r.name,paired?'选择 A 并下载':'下载原长序列',true)+
+ (r.alerts.length&&!compare?'<button id="see">'+(d.review?'查看第六条结果':'查看第六条备选')+'</button>':'')+'</div></article>';
+}
+function alternative(r){
+ const t=d.review,b=t.route;
+ const side=b.trim[1]==='N'?'开头':'末尾';
+ const prev=r.junctions.filter(j=>!j.pass);
+ const changes=prev.map(j=>{
+ const same=b.junctions.find(k=>k.left===j.left&&k.right===j.right);
+ return label(j.left)+' 与 '+label(j.right)+(same?' 在 B 中仍相邻，第 '+same.n+' 个接头通过。':' 在 B 中已不再前后相接。');
+ }).join(' ');
+ return '<article class="panel new"><div class="row"><h2>B　单处裁剪</h2>'+chip('第六条 · 可选','ok')+'</div>'+
+ metrics(b)+'<p>'+d.size+' 条候选均保留，整链共 '+b.sequence.length+' 个氨基酸。</p>'+
+ '<div class="note ok"><b>'+label(b.trim[0])+' 的'+side+'少 1 个氨基酸　'+t.original_length+' → '+(t.original_length-1)+'</b>'+changes+'</div>'+
+ '<div class="actions">'+download(b,'B','选择 B 并下载')+'</div></article>';
+}
+function evidence(r){
+ const t=d.review,b=t.route,seq=t.original_candidate,n=b.trim[1]==='N'?0:seq.length-1;
+ const extra=b.sequence.length-r.sequence.length+1;
+ const delta=extra===0?'连接序列总长相同。':'B 的连接序列合计比 A '+(extra>0?'多':'少')+' '+Math.abs(extra)+' 个氨基酸。';
+ const original=esc(seq.slice(0,n))+'<mark>'+esc(seq[n])+'</mark>'+esc(seq.slice(n+1));
+ const rows=t.evidence.map(p=>'<tr><td>'+esc(p.allele)+'</td><td>'+p.original.length+' 位 · '+p.original_rank+'</td><td>'+p.retained.length+' 位 · '+p.rank+'</td><td><code>'+esc(p.core)+'</code></td></tr>').join('');
+ return '<section><h3>选 B 会改变什么</h3><p class="detail">'+label(b.trim[0])+' 原肽的第 '+(n+1)+' 位（'+esc(seq[n])+'）被移除。受影响的 II 类结合核心与标记的保护位点均保留。'+delta+'</p>'+
+ '<div class="note quiet gap">原肽　<code>'+original+'</code><br>裁后　<code>'+esc(seq.slice(0,n)+seq.slice(n+1))+'</code></div>'+
+ '<details id="target"><summary>受影响的目标及原型别预测分数</summary><div class="over"><table><thead><tr><th>原 HLA-II</th><th>原始目标 · %Rank</th><th>B 中缩短目标 · %Rank</th><th>同一核心</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>原始目标按来源上下文评分，缩短目标按 B 的整链上下文评分。两列都要求原型别的 %Rank 严格低于 1.0。</p></details></section>';
+}
+function explanation(){
+ if(!d.reason)return '';
+ return '<section><h3>原长方案为什么仍有报警</h3><p class="detail">'+esc(d.reason)+'</p></section>';
+}
+function unavailable(){
+ const t=d.review;
+ const text=t.status==='ineligible'?'没有符合第六条保护条件的候选。':'已评估 '+t.attempts.length+' 种符合条件的单处裁剪，本轮未找到同时满足整链接头和目标保护条件的方案。';
+ const failed=t.attempts.filter(x=>x.status==='junctions').length;
+ const target=t.attempts.filter(x=>x.status==='target').length;
+ const breakdown=[failed?failed+' 种仍有接头报警':'',target?target+' 种未通过目标保留复核':''].filter(Boolean).join('，');
+ return '<article class="panel"><div class="row"><h2>B　单处裁剪</h2>'+chip('第六条 · 已评估')+'</div><div class="note quiet"><b>本轮没有可选的 B 方案</b>'+text+(breakdown?'<p class="detail">'+breakdown+'。</p>':'')+'</div><p>原长方案 A 可直接下载。接头明细列出了报警位置和两类最低分。</p></article>';
+}
+function request(){
+ return '<section id="request" hidden><h3>另行评估第六条</h3><p class="detail">只尝试在一条候选的末端减少一个氨基酸，再复核整链与受影响的原目标。评估时可以继续下载 A。</p>'+
+ (online?'<button class="primary gap" id="start">开始评估</button>':'<p>在此报告所在目录打开 Linux 终端。指定原长计算用的参考文件和评分环境。完成后重新打开 report.html。</p><div id="ask" class="note quiet gap"><code>mix-junction preview . --reference /path/to/reference.fasta'+(d.backend==='table'?' --scores /path/to/scores.tsv.gz':d.backend==='image'?' --image /path/to/models.sif':'')+'</code></div><button class="gap" id="copy">复制命令</button>')+'</section>';
+}
+function paint(){
+ const r=d.routes[index], paired=compare&&ready;
+ $('batch').textContent=d.title+'   /   '+d.size+' 条候选';
+ document.title=d.title+' · 串联方案选择';
+ $('record').textContent='　记录 '+d.id;
+ $('heading').textContent=paired?'比较原长与裁剪方案':compare?'第六条评估结果':'原长串联结果';
+ $('switcher').innerHTML=(d.routes.length>1?d.routes.map((x,i)=>'<button data-idx="'+i+'" aria-pressed="'+(i===index)+'">原长 '+(i+1)+'</button>').join(''):'')+(compare?'<button id="back">返回原长结果</button>':'');
+ const view=original(r,paired);
+ $('content').innerHTML=(compare?'<div class="grid">'+view+(paired?alternative(r):unavailable())+'</div>':view+request())+
+ (paired?evidence(r):'')+explanation()+
+ '<section><h3>查看完整记录</h3>'+detail(r,'原长 '+(index+1))+(paired?detail(d.review.route,'备选 B'):'')+'</section>';
+ document.querySelectorAll('[data-idx]').forEach(el=>el.onclick=()=>{index=Number(el.dataset.idx);paint();});
+ if($('back'))$('back').onclick=()=>{compare=false;paint();};
+ if($('see'))$('see').onclick=()=>{
+  if(d.review){compare=true;paint();}
+  else{$('request').hidden=false;$('request').scrollIntoView({block:'nearest'});}
+ };
+ if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('ask').textContent);$('notice').textContent='已复制，可在终端执行。';}catch{const s=getSelection();s.selectAllChildren($('ask'));$('notice').textContent='已选中，请复制后在终端执行。';}};
+ if($('start'))$('start').onclick=async()=>{
+  const btn=$('start');btn.disabled=true;btn.textContent='评估中，请保留本页…';
+  try{const res=await fetch('preview',{method:'POST',headers:{'X-Review':'preview'}});if(!res.ok)throw Error();location.replace(location.pathname);}
+  catch{btn.disabled=false;btn.textContent='重新评估';$('notice').textContent='评估尚未完成，请检查本地任务。原长方案可继续下载。';}
+ };
+}
+paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+include LICENSE README.md
+recursive-include examples *.md *.tsv *.tsv.gz *.sh *.json *.fasta
+recursive-include tests *.py
