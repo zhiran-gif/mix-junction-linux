@@ -36,11 +36,11 @@ def environment_options(cmd):
 def language_option(cmd):
     cmd.add_argument(
         "--lang",
-        choices=["zh", "en"],
+        choices=["en", "zh"],
         default=argparse.SUPPRESS,
         help=t(
-            "语言，默认为中文。English: --lang en",
-            "Language for messages and report. Default is Chinese.",
+            "默认英文，使用 --lang zh 切换为中文。",
+            "Language for messages and report. Default is English. Use --lang zh for Chinese.",
         ),
     )
 
@@ -64,8 +64,8 @@ def parser():
 
     demo = command(
         "compare",
-        "生成三条占位数据的 A/B 界面示例，不运行预测。",
-        "Generate a three-input A/B interface simulation without predictions.",
+        "使用随附三条样例和离线测试评分，依次计算 A 和 B。",
+        "Run both stages on the three bundled inputs with the offline test scores.",
     )
     demo.add_argument(
         "--out", type=Path, required=True, help=t("新输出目录", "New output directory")
@@ -134,9 +134,9 @@ def describe(folder, summary):
 def main(argv=None):
     os.umask(0o077)
     first = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    first.add_argument("--lang", choices=["zh", "en"])
+    first.add_argument("--lang", choices=["en", "zh"])
     options, _ = first.parse_known_args(argv)
-    token = language.set(options.lang or "zh")
+    token = language.set(options.lang or "en")
     try:
         return execute(argv)
     finally:
@@ -151,12 +151,10 @@ def execute(argv):
     folder = (args.out if args.command in ("run", "compare") else args.result).resolve()
     try:
         if args.command == "compare":
-            from .demo import render_demo
+            from .demo import example_options
 
-            render_demo(folder, language.get())
-            print(t("界面模拟，未运行预测。", "Interface simulation. No predictions were run."))
-            print(folder / "report.html")
-        elif args.command == "run":
+            args = example_options(folder, language.get())
+        if args.command == "run":
             a = original_run(args)
             print(f"A  {a['passed']}/{a['total']}  {folder / 'A.fasta'}", flush=True)
             print(folder / "report.html", flush=True)

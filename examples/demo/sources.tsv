@@ -1,4 +1,4 @@
-id	accession
-KRAS-G12C	P01116
-KRAS-G12D	P01116
-KRAS-G12V	P01116
+id	accession	start	end	variant
+Sample-1	Q8WWW8	67	90	p.G72D
+Sample-2	Q9BXS9	57	75	p.R66W
+Sample-3	Q8IV38	21	45	p.L32F

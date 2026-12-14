@@ -146,7 +146,24 @@ def read_input(path, reference):
     return items, panel
 
 
-def read_batch(path, reference, *, allow_scan=True):
+def is_test_panel(panel):
+    """Recognize offline labels separately from predictor-compatible alleles."""
+    return (
+        isinstance(panel, dict)
+        and set(panel) == {"I", "II"}
+        and all(
+            isinstance(values, list)
+            and values
+            and all(
+                isinstance(value, str) and re.fullmatch(rf"TEST-{cls}-[0-9]{{2}}", value)
+                for value in values
+            )
+            for cls, values in panel.items()
+        )
+    )
+
+
+def read_batch(path, reference, *, allow_scan=True, offline=False):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     mode = data.get("target_selection", "annotated")
     need(mode == "annotated" or (allow_scan and mode == AUTO), "Invalid target selection mode")
@@ -167,7 +184,9 @@ def read_batch(path, reference, *, allow_scan=True):
         need(
             isinstance(alleles, list)
             and len(set(alleles)) == len(alleles)
-            and all(re.fullmatch(pattern, a) for a in alleles),
+            and (
+                (offline and is_test_panel(panel)) or all(re.fullmatch(pattern, a) for a in alleles)
+            ),
             f"Invalid predictor allele in class {cls}",
         )
     refs = human_refs(Path(reference))

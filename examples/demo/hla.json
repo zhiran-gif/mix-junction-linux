@@ -1,1 +1,21 @@
-{"I": ["HLA-A*02:01"], "II": ["DRB1*01:01"]}
+{
+  "I": [
+    "TEST-I-01",
+    "TEST-I-02",
+    "TEST-I-03",
+    "TEST-I-04",
+    "TEST-I-05",
+    "TEST-I-06"
+  ],
+  "II": [
+    "TEST-II-01",
+    "TEST-II-02",
+    "TEST-II-03",
+    "TEST-II-04",
+    "TEST-II-05",
+    "TEST-II-06",
+    "TEST-II-07",
+    "TEST-II-08",
+    "TEST-II-09"
+  ]
+}

@@ -9,7 +9,7 @@ from .fasta_input import (
     read_human_reference,
     read_sources,
 )
-from .inputs import AUTO, need
+from .inputs import AUTO, is_test_panel, need
 from .scoring import digest
 
 
@@ -60,7 +60,12 @@ def stage_input(args, folder):
         1 <= len(sequences) <= 50,
         f"Received {len(sequences)} candidates. Supported batch size is 1 to 50.",
     )
-    panel = normalize_panel(json.loads(args.hla.read_text(encoding="utf-8-sig")))
+    raw = json.loads(args.hla.read_text(encoding="utf-8-sig"))
+    if is_test_panel(raw):
+        need(args.scores is not None, "TEST labels require the example --scores table.")
+        panel = raw
+    else:
+        panel = normalize_panel(raw)
     candidates = _from_table(sequences, args.sources, args.reference)
     data = {
         "scope": "human-tumor-antigens",

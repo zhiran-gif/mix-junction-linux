@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 
+from .inputs import is_test_panel
 from .plans import load_preview, verified_original
 from .run_batch import HERE, require
 
@@ -58,7 +59,8 @@ def render(folder, lang=None):
     result = load_preview(folder, config)
     data = dict(
         title=config.get("title"),
-        lang=lang or config.get("lang") or "zh",
+        lang=lang or config.get("lang") or "en",
+        example=is_test_panel(original.get("hla")),
         backend=original.get("source", {}).get("method", "path"),
         id=config["result_sha256"][:12],
         size=original["candidates"],

@@ -60,7 +60,7 @@ class TableScores(Scores):
 
 @contextmanager
 def evaluated_input(input_file, reference, image, args, folder):
-    items, panel, scan = read_batch(input_file, reference)
+    items, panel, scan = read_batch(input_file, reference, offline=bool(args.scores))
     require(scan, "该入口使用原肽自动扫描。请提供原肽 FASTA、来源 TSV 和 HLA JSON。")
     require(all(panel.values()), "完整评估需要 I、II 两类分型。")
     scorer, screen, search = components()
@@ -148,7 +148,7 @@ def original_run(args):
             folder / "review.json",
             dict(
                 title=args.title,
-                lang=getattr(args, "lang", None) or "zh",
+                lang=getattr(args, "lang", None) or "en",
                 result_sha256=digest(folder / "result.json"),
                 junctions_sha256=digest(folder / "junctions.tsv"),
             ),

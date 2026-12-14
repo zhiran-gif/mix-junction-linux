@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tumor-junction-plans"
-version = "0.1.0rc2"
+version = "0.1.0rc3"
 description = "Local Linux reports and opt-in alternative plans for mapped human tumour antigens"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,9 +16,11 @@ classifiers = ["Operating System :: POSIX :: Linux", "Programming Language :: Py
 mix-junction = "mix_junction.cli:main"
 
 [tool.setuptools]
-packages = ["mix_junction"]
+packages = ["mix_junction", "mix_junction.example"]
+package-dir = {"mix_junction.example" = "examples/demo"}
 
 [tool.setuptools.package-data]
+"mix_junction.example" = ["*.fasta", "*.json", "*.tsv", "*.tsv.gz"]
 mix_junction = ["plans.html", "protocol.json"]
 
 [tool.ruff]

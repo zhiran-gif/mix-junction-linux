@@ -5,13 +5,13 @@ umask 077
 cd -- "$(dirname -- "$0")"
 unset PYTHONPATH PYTHONHOME TUMOR_JUNCTION_REFERENCE TUMOR_JUNCTION_IMAGE
 export PYTHONUTF8=1
-lang=${2:-zh}
-case "$lang" in zh|en) ;; *) echo 'Use zh or en.' >&2; exit 2 ;; esac
+lang=${2:-en}
+case "$lang" in en|zh) ;; *) echo 'Use en or zh.' >&2; exit 2 ;; esac
 message() {
     if [[ "$lang" == en ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
 stop() { message "$@" >&2; exit 1; }
-version=0.1.0rc2
+version=0.1.0rc3
 wheel="tumor_junction_plans-$version-py3-none-any.whl"
 vp=.venv/bin/python
 cli=.venv/bin/mix-junction
@@ -36,7 +36,7 @@ check() {
 }
 ready() {
     verify
-    [[ -x "$vp" && -x "$cli" ]] || stop '请先执行 bash test.sh install。' 'Run bash test.sh install en first.'
+    [[ -x "$vp" && -x "$cli" ]] || stop '请先执行 bash test.sh install。' 'Run bash test.sh install first.'
     [[ "$("$cli" --version)" == "$version" ]] || stop '已安装版本不匹配。' 'Installed version mismatch.'
 }
 case "${1:-help}" in
@@ -58,7 +58,7 @@ case "${1:-help}" in
   compare)
     ready
     "$cli" compare --lang "$lang" --out "compare-$lang"
-    message "打开 compare-$lang/report.html，点击“查看第六条结果”。" "Open compare-$lang/report.html and select View rule 6 results."
+    message "打开 compare-$lang/report.html 对比 A、B。" "Open compare-$lang/report.html to compare A and B."
     ;;
   demo)
     ready
@@ -72,30 +72,39 @@ case "${1:-help}" in
 import json
 from pathlib import Path
 data = json.loads(Path("result/summary.json").read_text(encoding="utf-8"))
-assert (data["A"]["passed"], data["A"]["total"]) == (0, 2)
+assert (data["A"]["passed"], data["A"]["total"]) == (1, 2)
 assert data["rule6"] == "not_requested" and data["B"] is None
 assert not Path("result/preview").exists()
+result = json.loads(Path("result/result.json").read_text(encoding="utf-8"))
+assert [r["best"] for r in result["rule_stages"] if isinstance(r["rule"], int)] == [0,1,1,1,1]
+assert len(result["routes"][0]["sequence"]) == 69
 PY
-    message '公开算例通过。A 有 0/2 个接头达标，符合预期。第六条未启动。' 'Public test passed. A has 0/2 passing junctions as expected. Rule 6 did not run.'
+    message 'A 已验证。1/2 个接头通过。可执行 bash test.sh review zh 查看 B。' 'A verified. 1/2 junctions passed. Run bash test.sh review to check B.'
     echo result/report.html
     ;;
   review)
     ready
-    [[ -s result/A.fasta && -s exported-A.fasta ]] || stop '请先执行 bash test.sh demo。' 'Run bash test.sh demo en first.'
+    [[ -s result/A.fasta && -s exported-A.fasta ]] || stop '请先执行 bash test.sh demo。' 'Run bash test.sh demo first.'
     "$cli" preview result --lang "$lang" --reference examples/demo/reference.fasta --scores examples/demo/scores.tsv.gz
     cmp result/A.fasta exported-A.fasta
+    if [[ ! -e exported-B.fasta && ! -L exported-B.fasta ]]; then
+        "$cli" export result --choice B --out exported-B.fasta --lang "$lang"
+    fi
+    cmp result/preview/B.fasta exported-B.fasta
     "$vp" -I - <<'PY'
 import json
 from pathlib import Path
 data = json.loads(Path("result/summary.json").read_text(encoding="utf-8"))
-assert data["rule6"] == "ineligible" and data["B"] is None
-assert not Path("result/preview/B.fasta").exists()
+assert data["rule6"] == "available" and data["B"]["passed"] == data["B"]["total"] == 2
+review = json.loads(Path("result/preview/result.json").read_text(encoding="utf-8"))
+assert len(review["route"]["sequence"]) == 80
+assert review["evidence"] and all(r["passed"] and r["same_core"] for r in review["evidence"])
 PY
-    message '复核通过。该公开算例没有合格 B。A 保持不变。' 'Review passed. This public case has no eligible B. A is unchanged.'
+    message 'B 已验证。2/2 个接头通过，A 未变。打开 result/report.html 比较。' 'B verified. 2/2 junctions passed. A is unchanged. Open result/report.html to compare.'
     ;;
   help|-h|--help)
-    echo 'bash test.sh check|install|compare|demo|review [zh|en]'
-    message 'compare 演示 A/B 界面。demo 和 review 使用公开评分表。' 'compare shows a UI simulation. demo and review use a public score table.'
+    echo 'bash test.sh check|install|compare|demo|review [en|zh]'
+    message 'demo 生成 A，review 复核 B。compare 一次完成两步。' 'demo generates A. review checks B. compare runs both stages together.'
     ;;
   *) exit 2 ;;
 esac

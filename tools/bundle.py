@@ -18,6 +18,7 @@ FILES = [
     "LICENSE",
     "README.md",
     "README.en.md",
+    "README.zh-CN.md",
     "examples/NOTICE.md",
     "examples/run-demo.sh",
     "examples/demo/peptides.fasta",
@@ -49,7 +50,7 @@ def bundle():
             shutil.copyfile(ROOT / f, target)
         shutil.copyfile(ROOT / "tools/test.sh", folder / "test.sh")
         shutil.copyfile(DIST / WHEEL, folder / WHEEL)
-        for lang in ("zh", "en"):
+        for lang in ("en", "zh"):
             subprocess.run(
                 [
                     sys.executable,

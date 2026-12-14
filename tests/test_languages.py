@@ -10,7 +10,7 @@ from pathlib import Path
 
 from mix_junction import cli
 
-DEMO = Path(__file__).resolve().parents[1] / "examples/demo"
+DEMO = Path(__file__).resolve().parent / "fixtures/no-alternative"
 
 
 def page(folder):
@@ -34,24 +34,40 @@ class Languages(unittest.TestCase):
         self.assertEqual(status, code, output.getvalue())
         return output.getvalue()
 
-    def test_compare_is_labelled_and_isolated(self):
-        payloads = []
-        for lang in ("zh", "en"):
-            dest = self.root / lang
-            self.call("compare", "--out", dest, "--lang", lang)
-            self.assertEqual(list(dest.iterdir()), [dest / "report.html"])
-            payload = page(dest)
-            self.assertTrue(payload["demo"])
-            self.assertEqual(payload.pop("lang"), lang)
-            self.assertEqual(payload["size"], 3)
-            a, b = payload["routes"][0], payload["review"]["route"]
-            self.assertEqual((a["passed"], b["passed"], a["total"], b["total"]), (1, 2, 2, 2))
-            self.assertEqual((len(a["sequence"]), len(b["sequence"])), (69, 80))
-            self.assertFalse(set(a["sequence"] + b["sequence"]) - set("123-"))
-            self.assertNotIn("evidence", payload["review"])
-            payloads.append(payload)
-            self.call("compare", "--out", dest, code=1)
-        self.assertEqual(*payloads)
+    def test_compare_runs_the_example(self):
+        dest = self.root / "compare"
+        log = self.call("compare", "--out", dest)
+        self.assertIn("Rule 5: 1/2", log)
+        self.assertIn("B  2/2", log)
+        payload = page(dest)
+        self.assertEqual(payload["lang"], "en")
+        self.assertTrue(payload["example"])
+        self.assertEqual(payload["size"], 3)
+        a, b = payload["routes"][0], payload["review"]["route"]
+        self.assertEqual((a["passed"], b["passed"], a["total"], b["total"]), (1, 2, 2, 2))
+        self.assertEqual((len(a["sequence"]), len(b["sequence"])), (69, 80))
+        self.assertRegex(a["sequence"], r"^[ACDEFGHIKLMNPQRSTVWY]+$")
+        self.assertTrue(payload["review"]["evidence"])
+        self.assertTrue(
+            all(row["allele"].startswith("TEST-II-") for row in payload["review"]["evidence"])
+        )
+        self.assertTrue((dest / "preview/B.fasta").exists())
+        self.call("compare", "--out", dest, code=1)
+        self.call("render", dest, "--lang", "zh")
+        self.assertEqual(page(dest), dict(payload, lang="zh"))
+
+    def test_test_labels_are_offline_only(self):
+        from mix_junction.demo import example_options
+        from mix_junction.inputs import read_batch
+        from mix_junction.order_input import stage_input
+
+        options = example_options(self.root / "run", "en")
+        path = stage_input(options, self.root)
+        with self.assertRaisesRegex(ValueError, "Invalid predictor allele"):
+            read_batch(path, options.reference)
+        options.scores = None
+        with self.assertRaisesRegex(ValueError, "TEST labels require"):
+            stage_input(options, self.root)
 
     def test_language_inheritance(self):
         folder = self.root / "result"

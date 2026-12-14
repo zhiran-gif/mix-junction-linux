@@ -13,7 +13,7 @@ from unittest.mock import patch
 from mix_junction import cli, plans
 from mix_junction.run_batch import digest
 
-DEMO = Path(__file__).resolve().parents[1] / "examples/demo"
+DEMO = Path(__file__).resolve().parent / "fixtures/no-alternative"
 SCORING = ["--reference", str(DEMO / "reference.fasta"), "--scores", str(DEMO / "scores.tsv.gz")]
 INPUT = [
     "--fasta",

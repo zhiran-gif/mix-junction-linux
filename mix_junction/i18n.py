@@ -2,7 +2,7 @@
 
 from contextvars import ContextVar
 
-language = ContextVar("language", default="zh")
+language = ContextVar("language", default="en")
 
 
 def t(zh, en):
