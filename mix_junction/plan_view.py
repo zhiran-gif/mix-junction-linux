@@ -44,24 +44,25 @@ def route_view(folder, route):
     }
 
 
-def explanation(original):
+def blocked_names(original):
     proof = next((s for s in original.get("rule_stages", []) if s.get("no_outgoing")), {})
     names = proof.get("no_outgoing", [])
     route = original["routes"][0]
     if len(names) < 2 or proof["upper_bound"] != route["passed"]:
-        return ""
-    return f"{'、'.join(names)} 的后面接其他候选都会触发预测报警。一条链只有一个末尾位置，保留原长最多可通过 {route['passed']}/{route['total']} 个接头。"
+        return []
+    return names
 
 
-def render(folder):
+def render(folder, lang=None):
     config, original = verified_original(folder)
     result = load_preview(folder, config)
     data = dict(
-        title=config.get("title") or "人源肿瘤候选",
+        title=config.get("title"),
+        lang=lang or config.get("lang") or "zh",
         backend=original.get("source", {}).get("method", "path"),
         id=config["result_sha256"][:12],
         size=original["candidates"],
-        reason=explanation(original),
+        blocked=blocked_names(original),
         routes=[route_view(folder, r) for r in original["routes"]],
         review=None,
     )
@@ -72,7 +73,14 @@ def render(folder):
                 {k: result[k] for k in ["evidence", "original_candidate", "original_length"]}
             )
             data["review"]["route"] = route_view(folder / "preview", result["route"])
-    template = (HERE / "plans.html").read_text()
+    write_page(folder, data)
+
+
+def write_page(folder, data):
+    template = (HERE / "plans.html").read_text(encoding="utf-8")
+    if data["lang"] == "en":
+        template = template.replace('lang="zh-CN"', 'lang="en"', 1)
+        template = template.replace("<title>串联方案选择</title>", "<title>Junction plans</title>")
     payload = (
         json.dumps(data, ensure_ascii=False, allow_nan=False)
         .replace("<", r"\u003c")

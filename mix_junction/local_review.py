@@ -9,7 +9,7 @@ from .plans import preview, refresh
 
 def server(folder, args):
     prefix = "/mix-review/" + secrets.token_urlsafe(24) + "/"
-    refresh(folder)
+    refresh(folder, getattr(args, "lang", None))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):

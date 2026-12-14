@@ -2,7 +2,33 @@
 
 在 Linux 上为已选定、能映射到人源参考蛋白的肿瘤候选肽生成本地串联方案。输入 1–50 条候选，命令行先交付原长 A。需要比较第六条时再评估备选 B，两份结果可独立下载。网页可离线查看，计算在使用者自己的 Linux 主机完成。
 
-## 安装和离线试跑
+[English](README.en.md) · [下载双语版 v0.1.0rc2](https://github.com/zhiran-gif/mix-junction-linux/releases/tag/v0.1.0rc2)
+
+## 先看 A、B 两个方案
+
+下载并解压 `mix-test-0.1.0rc2.tar.gz`。直接打开 `compare-zh.html` 或 `compare-en.html`，无需安装。先看原长 A，点击“查看第六条结果”后会出现 A、B 两张卡片。可在右上角切换中文与 English，当前方案和展开的明细会保留。
+
+| 验收内容 | 入口 | 预期结果 |
+|---|---|---|
+| 三条占位输入的界面演示 | `bash test.sh compare` | A 1/2，B 2/2。下载的是模拟文本，不执行预测 |
+| 三条公开输入的离线计算 | `bash test.sh demo` | A 0/2，导出文件一致，第六条未启动 |
+| 对同一公开结果进行复核 | `bash test.sh review` | 没有符合条件的 B，A 保持不变 |
+
+在 Linux 终端用下列命令测试已下载的安装包。请在新的目录中解压。安装时需要从软件源或缓存取得 NumPy 和 SciPy。
+
+```bash
+tar -xzf mix-test-0.1.0rc2.tar.gz
+cd mix-test-0.1.0rc2
+bash test.sh check
+bash test.sh install
+bash test.sh compare
+bash test.sh demo
+bash test.sh review
+```
+
+测试脚本在命令末尾加 `en` 即可切换英文，例如 `bash test.sh compare en`。安装后可通过 `.venv/bin/mix-junction --lang en --help` 查看英文帮助。命令行直接运行 `mix-junction compare --out out/compare --lang en` 也能生成演示。已有计算结果可用 `mix-junction render out/demo --lang en` 重新生成默认英文报告。中文用 `--lang zh`。切换语言不会改变评分与导出序列。
+
+## 从源码安装和离线试跑
 
 需要 Python 3.11 或以上。下载源码后，在项目根目录执行以下命令。安装时 pip 会处理 NumPy 和 SciPy 依赖。
 
@@ -23,7 +49,7 @@ mix-junction preview out/demo --reference examples/demo/reference.fasta --scores
 mix-junction export out/demo --choice A --out out/chosen.fasta
 ```
 
-如使用预先构建的 wheel，可执行 `python -m pip install /path/to/tumor_junction_plans-0.1.0rc1-py3-none-any.whl`。演示文件随源码包分发。数据出处和使用范围见 [样例说明](examples/NOTICE.md)。
+如使用预先构建的 wheel，可执行 `python -m pip install /path/to/tumor_junction_plans-0.1.0rc2-py3-none-any.whl`。演示文件随源码包分发。数据出处和使用范围见 [样例说明](examples/NOTICE.md)。
 
 ## 使用自己的输入
 
@@ -90,4 +116,4 @@ python -m pip install build
 python -m build
 ```
 
-GitHub Actions 在 Linux 上安装构建出的 wheel，并在仓库目录外运行公开样例。测试中用于验证双文件逻辑的模拟记录只存在于测试进程。代码采用 MIT 许可，参见 [LICENSE](LICENSE)。
+GitHub Actions 在 Linux 上安装构建出的 wheel，并在仓库目录外运行公开样例。三条占位输入仅用于界面展示，不能作为计算验收依据。代码采用 MIT 许可，参见 [LICENSE](LICENSE)。

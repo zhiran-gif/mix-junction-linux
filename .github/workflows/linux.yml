@@ -25,3 +25,57 @@ jobs:
           test -s demo/report.html
           mix-junction export demo --choice A --out chosen.fasta
           cmp demo/A.fasta chosen.fasta
+      - name: Check both language defaults and the Linux bundle
+        run: |
+          python tools/bundle.py
+          cd "$RUNNER_TEMP"
+          tar -xzf "$GITHUB_WORKSPACE/dist/mix-test-0.1.0rc2.tar.gz"
+          cd mix-test-0.1.0rc2
+          bash test.sh check en
+          bash test.sh install en
+          bash test.sh compare zh
+          bash test.sh compare en
+          cmp compare-zh.html compare-zh/report.html
+          cmp compare-en.html compare-en/report.html
+          bash test.sh demo en
+          bash test.sh review en
+      - name: Keep the tested release files
+        if: matrix.python-version == '3.13' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bilingual-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: check
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'zhiran-gif/mix-junction-linux' &&
+      contains(github.event.head_commit.message, '[release v0.1.0rc2]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bilingual-linux
+          path: dist
+      - name: Verify the tested assets and publish both languages together
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          tag=v0.1.0rc2
+          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Mix Junction Plans $tag · 中文 / English" \
+            --notes "Linux 双语测试包为 mix-test-0.1.0rc2.tar.gz。打开 compare-zh.html 可查看三条占位输入的 A/B 界面演示。另附独立的公开评分算例。演示不含病例数据。
+
+          Download mix-test-0.1.0rc2.tar.gz for Linux. Open compare-en.html for a three-input A/B interface simulation. A separate public example runs offline using precomputed scores. No patient data is included." \
+            mix-test-0.1.0rc2.tar.gz tumor_junction_plans-0.1.0rc2-py3-none-any.whl \
+            tumor_junction_plans-0.1.0rc2.tar.gz compare-zh.html compare-en.html SHA256SUMS
+          gh release edit "$tag" --draft=false --prerelease

@@ -148,6 +148,7 @@ def original_run(args):
             folder / "review.json",
             dict(
                 title=args.title,
+                lang=getattr(args, "lang", None) or "zh",
                 result_sha256=digest(folder / "result.json"),
                 junctions_sha256=digest(folder / "junctions.tsv"),
             ),

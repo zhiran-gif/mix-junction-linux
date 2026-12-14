@@ -209,7 +209,7 @@ def assess(folder, original, items, scores, Screen, Search):
     return dict(status="none_found" if choices else "ineligible", attempts=attempts)
 
 
-def refresh(folder):
+def refresh(folder, lang=None):
     """The original report is immutable. The index can be regenerated after interruption."""
     from .plan_view import render
 
@@ -239,7 +239,7 @@ def refresh(folder):
                 "B 序列与审核记录不一致。",
             )
     require((folder / "A.fasta").read_text() == fasta_record("A", a), "A 序列与审核记录不一致。")
-    render(folder)
+    render(folder, lang)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path = Path(tmp) / "summary.json"
         save(path, summary)
@@ -250,14 +250,14 @@ def refresh(folder):
 def preview(folder, args):
     config, original = verified_original(folder)
     if not original["routes"][0]["alerts"]:
-        return refresh(folder)
+        return refresh(folder, getattr(args, "lang", None))
     with (folder / ".preview.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ValueError("本批已有评估任务，稍后再次查看。") from exc
         if load_preview(folder, config) is not None:
-            return refresh(folder)
+            return refresh(folder, getattr(args, "lang", None))
         input_file = folder / "input.json"
         require(
             original["version"] == __version__
@@ -288,7 +288,7 @@ def preview(folder, args):
                 (work / "B.fasta").write_text(fasta_record("B", result["route"]))
             save(work / "result.json", result)
             work.rename(folder / "preview")
-        return refresh(folder)
+        return refresh(folder, getattr(args, "lang", None))
 
 
 def export(folder, choice, output):

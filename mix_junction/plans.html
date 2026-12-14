@@ -42,113 +42,200 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;text-al
 [hidden]{display:none!important}a{color:var(--teal)}.over{overflow-x:auto}.over table{min-width:430px}
 @media(max-width:730px){main{padding:0 14px 22px}.grid,.wide{grid-template-columns:minmax(0,1fr)}header{padding:13px 0}section,.panel{padding:17px}.titles{padding:18px 0 13px}.score strong{font-size:34px}.actions>*{flex-grow:1;text-align:center}.row{gap:7px}.track{gap:2px}}
 @media print{body{background:white}main{padding:0}.actions,button,.tabs{display:none}.panel,section{break-inside:avoid}.track i{print-color-adjust:exact}}
+#content>.note{margin-bottom:16px}header .sub, .note, .panel{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
-<header><span class="brand"><i></i>Mix 串联设计</span><span class="sub" id="batch"></span></header>
+<header>
+  <span class="brand"><i></i><span id="brand"></span></span>
+  <span class="sub" id="batch"></span>
+  <div class="tabs" role="group" aria-label="Language / 语言">
+    <button type="button" data-lang="zh" lang="zh-CN">中文</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
 <div class="titles"><h1 id="heading"></h1><div id="switcher" class="tabs"></div></div>
 <div id="content"></div>
 <p id="notice" class="gap" role="status" aria-live="polite"></p>
-<footer>通过数来自整链的 I、II 类联合预测。实际免疫应答需要实验验证。<span id="record"></span></footer>
+<footer><span id="footer"></span> <span id="record"></span></footer>
 </main>
 <script id="payload" type="application/json">__PAYLOAD__</script>
 <script>
 'use strict';
-const d=JSON.parse(document.getElementById('payload').textContent);
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const label=s=>esc(s);
-let index=0;
-let compare=Boolean(d.review)&&location.hash!=='#original';
-const ready=d.review?.status==='available';
-const online=location.protocol==='http:'&&location.hostname==='127.0.0.1'&&location.pathname.startsWith('/mix-review/');
-const count=r=>r.total?'<strong>'+r.passed+'<em> / '+r.total+'</em></strong> 个接头预测通过':'单条候选，无接头';
-const metrics=r=>'<div><div class="score">'+count(r)+'</div><div class="track" aria-hidden="true">'+r.junctions.map(j=>'<i class="'+(j.pass?'':'failed')+'"></i>').join('')+'</div></div>';
-const chip=(text,kind='')=>'<span class="tag '+kind+'">'+esc(text)+'</span>';
-function download(r,key,caption,primary=false){
-  const content='>'+key+' passed='+r.passed+'/'+r.total+' source='+d.id+'\n'+r.sequence+'\n';
-  return '<a class="btn '+(primary?'primary':'')+'" data-plan="'+key+'" download="Mix_'+d.id+'_'+key+'.fasta" href="data:text/plain;charset=utf-8,'+encodeURIComponent(content)+'">'+caption+'</a>';
+const $ = id => document.getElementById(id);
+const d = JSON.parse($('payload').textContent);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip = (text, kind='') => '<span class="tag '+kind+'">'+esc(text)+'</span>';
+const ready = d.review?.status === 'available';
+const online = location.protocol==='http:' && location.hostname==='127.0.0.1' && location.pathname.startsWith('/mix-review/');
+let lang = ['#zh','#en'].includes(location.hash) ? location.hash.slice(1) : d.lang || 'zh';
+const t = (zh,en) => lang==='zh' ? zh : en;
+let index=0, compare=Boolean(d.review) && location.hash!=='#original' && !d.demo;
+let requesting=false, busy=false, failed=false;
+function metrics(r) {
+  const text=r.total ? '<strong>'+r.passed+'<em> / '+r.total+'</em></strong> '+
+    t('个接头'+(d.demo?'':'预测')+'通过','junctions passed'+(d.demo?'':' prediction checks')) :
+    t('单条候选，无接头','One input, no junctions');
+  return '<div><div class="score">'+text+'</div><div class="track" aria-hidden="true">'+
+    r.junctions.map(j=>'<i class="'+(j.pass?'':'failed')+'"></i>').join('')+'</div></div>';
 }
-function alarms(r){
- const fail=r.junctions.filter(j=>!j.pass);
- if(!fail.length)return '<div class="note ok">所有接头均通过预测复核。</div>';
- return fail.map(j=>'<div class="note warn"><b>第 '+j.n+' 个接头　'+label(j.left)+' → '+label(j.right)+'</b>'+
- [j.I?'I 类 '+j.I+' 项':'',j.II?'II 类 '+j.II+' 项':''].filter(Boolean).join('、')+'预测报警</div>').join('');
+function download(r,key,caption,primary=false) {
+  const header=d.demo ? 'SIMULATED DISPLAY ONLY / 界面模拟\n' : '';
+  const content=header+'>'+key+' passed='+r.passed+'/'+r.total+' source='+d.id+'\n'+r.sequence+'\n';
+  const file='Mix_'+d.id+'_'+key+(d.demo?'.txt':'.fasta');
+  return '<a class="btn '+(primary?'primary':'')+'" data-plan="'+key+'" download="'+esc(file)+
+    '" href="data:text/plain;charset=utf-8,'+encodeURIComponent(content)+'">'+caption+'</a>';
 }
-function detail(r,title){
- const rows=r.junctions.map(j=>'<tr><td>'+j.n+'</td><td>'+esc(j.left)+' → '+esc(j.right)+'</td><td>'+esc(j.i??'—')+'</td><td>'+esc(j.ii??'—')+'</td><td>'+chip(j.pass?'通过':'报警',j.pass?'ok':'warn')+'</td></tr>').join('');
- return '<details><summary>'+title+' · 接头明细与整链序列</summary><div class="over"><table><thead><tr><th>接头</th><th>相邻候选</th><th>I 类最低 %Rank</th><th>II 类最低 %Rank</th><th>结果</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">新窗口的 I 类 %Rank 低于 0.5 或 II 类低于 1.0 时，接头报警。</p><p><code>'+esc(r.sequence)+'</code></p></details>';
+function alarms(r) {
+  const alerts=r.junctions.filter(j=>!j.pass);
+  if(!alerts.length) return '<div class="note ok">'+t('所有接头均通过检查。','All junctions passed.')+'</div>';
+  return alerts.map(j=>{
+    const details=[j.I?t('I 类 '+j.I+' 项','Class I × '+j.I):'',j.II?t('II 类 '+j.II+' 项','Class II × '+j.II):''].filter(Boolean);
+    return '<div class="note warn"><b>'+t('第 '+j.n+' 个接头','Junction '+j.n)+'　'+esc(j.left)+' → '+esc(j.right)+'</b>'+
+      (d.demo?t('模拟报警','Simulated alert'):details.join(' · ')+t('预测报警',' flagged'))+'</div>';
+  }).join('');
 }
-function original(r,paired){
- return '<article class="panel"><div class="row"><h2>A　保留原长</h2>'+chip('前五条规则')+'</div>'+
- metrics(r)+'<p>'+d.size+' 条候选全部保留原长，整链共 '+r.sequence.length+' 个氨基酸。</p>'+
- '<div class="stack">'+alarms(r)+'</div><div class="actions">'+download(r,'A_'+r.name,paired?'选择 A 并下载':'下载原长序列',true)+
- (r.alerts.length&&!compare?'<button id="see">'+(d.review?'查看第六条结果':'查看第六条备选')+'</button>':'')+'</div></article>';
+function detail(r,title,key) {
+  const rows=r.junctions.map(j=>'<tr><td>'+j.n+'</td><td>'+esc(j.left)+' → '+esc(j.right)+'</td>'+
+    (d.demo?'':'<td>'+esc(j.i??'—')+'</td><td>'+esc(j.ii??'—')+'</td>')+
+    '<td>'+chip(j.pass?t('通过','Pass'):t('报警','Alert'),j.pass?'ok':'warn')+'</td></tr>').join('');
+  const cols=d.demo?'':'<th>'+t('I 类最低 %Rank','Min. class I %Rank')+'</th><th>'+t('II 类最低 %Rank','Min. class II %Rank')+'</th>';
+  return '<details id="'+key+'"><summary>'+title+t(' · 接头明细与整链序列',' · Junctions and sequence')+'</summary>'+
+    '<div class="over"><table><thead><tr><th>'+t('接头','Junction')+'</th><th>'+t('相邻候选','Adjacent inputs')+'</th>'+cols+
+    '<th>'+t('结果','Status')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="muted">'+(d.demo?t('仅使用占位字符。','Only placeholders are shown.'):
+      t('新窗口的 I 类 %Rank 低于 0.5 或 II 类低于 1.0 时，接头报警。',
+        'A new window triggers an alert below 0.5 %Rank for class I or 1.0 %Rank for class II.'))+'</p><p><code>'+esc(r.sequence)+'</code></p></details>';
 }
-function alternative(r){
- const t=d.review,b=t.route;
- const side=b.trim[1]==='N'?'开头':'末尾';
- const prev=r.junctions.filter(j=>!j.pass);
- const changes=prev.map(j=>{
- const same=b.junctions.find(k=>k.left===j.left&&k.right===j.right);
- return label(j.left)+' 与 '+label(j.right)+(same?' 在 B 中仍相邻，第 '+same.n+' 个接头通过。':' 在 B 中已不再前后相接。');
- }).join(' ');
- return '<article class="panel new"><div class="row"><h2>B　单处裁剪</h2>'+chip('第六条 · 可选','ok')+'</div>'+
- metrics(b)+'<p>'+d.size+' 条候选均保留，整链共 '+b.sequence.length+' 个氨基酸。</p>'+
- '<div class="note ok"><b>'+label(b.trim[0])+' 的'+side+'少 1 个氨基酸　'+t.original_length+' → '+(t.original_length-1)+'</b>'+changes+'</div>'+
- '<div class="actions">'+download(b,'B','选择 B 并下载')+'</div></article>';
+function original(r,paired) {
+  const count=t(d.size+' 条候选全部保留原长，整链共 '+r.sequence.length+' 个氨基酸。',
+    'All inputs keep their original length. Chain length is '+r.sequence.length+' amino acids.');
+  return '<article class="panel"><div class="row"><h2>'+t('A　保留原长','A · Full length')+'</h2>'+chip(t('前五条规则','Rules 1–5'))+'</div>'+
+    metrics(r)+'<p>'+count+'</p><div class="stack">'+alarms(r)+'</div><div class="actions">'+
+    download(r,'A_'+r.name,paired?t('选择 A 并下载','Download A'):t('下载原长序列','Download full-length plan'),true)+
+    (r.alerts.length&&!compare?'<button id="see">'+(d.review?t('查看第六条结果','View rule 6 results'):t('查看第六条备选','Review rule 6'))+'</button>':'')+
+    '</div></article>';
 }
-function evidence(r){
- const t=d.review,b=t.route,seq=t.original_candidate,n=b.trim[1]==='N'?0:seq.length-1;
- const extra=b.sequence.length-r.sequence.length+1;
- const delta=extra===0?'连接序列总长相同。':'B 的连接序列合计比 A '+(extra>0?'多':'少')+' '+Math.abs(extra)+' 个氨基酸。';
- const original=esc(seq.slice(0,n))+'<mark>'+esc(seq[n])+'</mark>'+esc(seq.slice(n+1));
- const rows=t.evidence.map(p=>'<tr><td>'+esc(p.allele)+'</td><td>'+p.original.length+' 位 · '+p.original_rank+'</td><td>'+p.retained.length+' 位 · '+p.rank+'</td><td><code>'+esc(p.core)+'</code></td></tr>').join('');
- return '<section><h3>选 B 会改变什么</h3><p class="detail">'+label(b.trim[0])+' 原肽的第 '+(n+1)+' 位（'+esc(seq[n])+'）被移除。受影响的 II 类结合核心与标记的保护位点均保留。'+delta+'</p>'+
- '<div class="note quiet gap">原肽　<code>'+original+'</code><br>裁后　<code>'+esc(seq.slice(0,n)+seq.slice(n+1))+'</code></div>'+
- '<details id="target"><summary>受影响的目标及原型别预测分数</summary><div class="over"><table><thead><tr><th>原 HLA-II</th><th>原始目标 · %Rank</th><th>B 中缩短目标 · %Rank</th><th>同一核心</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>原始目标按来源上下文评分，缩短目标按 B 的整链上下文评分。两列都要求原型别的 %Rank 严格低于 1.0。</p></details></section>';
+function alternative(r) {
+  const review=d.review, b=review.route;
+  const start=b.trim[1]==='N', len=review.original_length, id=esc(b.trim[0]);
+  const changes=r.junctions.filter(j=>!j.pass).map(j=>{
+    const same=b.junctions.find(k=>k.left===j.left&&k.right===j.right);
+    const pair=esc(j.left)+' → '+esc(j.right);
+    return pair+(same?t(' 在 B 中仍相邻，第 '+same.n+' 个接头通过。',' is now junction '+same.n+' and passes.'):
+      t(' 在 B 中不再前后相接。',' is no longer an adjacent pair in that order.'));
+  }).join(' ');
+  return '<article class="panel new"><div class="row"><h2>'+t('B　单处裁剪','B · One trim')+'</h2>'+chip(t('第六条 · 可选','Rule 6 · Optional'),'ok')+'</div>'+
+    metrics(b)+'<p>'+t(d.size+' 条候选均保留，整链共 '+b.sequence.length+' 个氨基酸。',
+    'All inputs are present. Chain length is '+b.sequence.length+' amino acids.')+'</p><div class="note ok"><b>'+
+    t(id+' 的'+(start?'开头':'末尾')+'少 1 个氨基酸',id+' loses its '+(start?'first':'last')+' residue')+
+    '　'+len+' → '+(len-1)+'</b>'+changes+'</div><div class="actions">'+
+    download(b,'B',t('选择 B 并下载','Download B'))+'</div></article>';
 }
-function explanation(){
- if(!d.reason)return '';
- return '<section><h3>原长方案为什么仍有报警</h3><p class="detail">'+esc(d.reason)+'</p></section>';
+function evidence(r) {
+  const v=d.review,b=v.route,seq=v.original_candidate,n=b.trim[1]==='N'?0:seq.length-1;
+  const extra=b.sequence.length-r.sequence.length+1, size=Math.abs(extra);
+  const delta=extra===0?t('连接序列总长相同。','Total linker length is unchanged.'):
+    t('B 的连接序列合计比 A '+(extra>0?'多':'少')+' '+size+' 个氨基酸。',
+    'The linkers in B contain '+size+(extra>0?' more':' fewer')+(size===1?' residue':' residues')+' in total than in A.');
+  const original=esc(seq.slice(0,n))+'<mark>'+esc(seq[n])+'</mark>'+esc(seq.slice(n+1));
+  let text='<section><h3>'+t('选 B 会改变什么','What changes in B?')+'</h3><p class="detail">'+
+    t(esc(b.trim[0])+' 原肽的第 '+(n+1)+' 位（'+esc(seq[n])+'）被移除。',
+    'Residue '+(n+1)+' ('+esc(seq[n])+') is removed from '+esc(b.trim[0])+'. ')+
+    (d.demo?'':t('受影响的 II 类结合核心与标记的保护位点均保留。','The affected class II core and all marked positions are retained. '))+delta+'</p>'+
+    '<div class="note quiet gap">'+t('原肽','Original')+'　<code>'+original+'</code><br>'+t('裁后','Trimmed')+'　<code>'+esc(seq.slice(0,n)+seq.slice(n+1))+'</code></div>';
+  if(d.demo) return text+'</section>';
+  const rows=v.evidence.map(p=>'<tr><td>'+esc(p.allele)+'</td><td>'+p.original.length+t(' 位 · ',' aa · ')+p.original_rank+
+    '</td><td>'+p.retained.length+t(' 位 · ',' aa · ')+p.rank+'</td><td><code>'+esc(p.core)+'</code></td></tr>').join('');
+  return text+'<details id="target"><summary>'+t('受影响的目标及原型别预测分数','Affected targets and scores for the original HLA alleles')+
+    '</summary><div class="over"><table><thead><tr><th>'+t('原 HLA-II','Original HLA-II')+'</th><th>'+t('原始目标 · %Rank','Original · %Rank')+
+    '</th><th>'+t('B 中缩短目标 · %Rank','Shortened in B · %Rank')+'</th><th>'+t('同一核心','Same core')+
+    '</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>'+
+    t('原始目标按来源上下文评分，缩短目标按 B 的整链上下文评分。两列都要求原型别的 %Rank 严格低于 1.0。',
+    'The original target uses the source context. The shortened target uses the context in B. Both require %Rank strictly below 1.0 for the original allele.')+'</p></details></section>';
 }
-function unavailable(){
- const t=d.review;
- const text=t.status==='ineligible'?'没有符合第六条保护条件的候选。':'已评估 '+t.attempts.length+' 种符合条件的单处裁剪，本轮未找到同时满足整链接头和目标保护条件的方案。';
- const failed=t.attempts.filter(x=>x.status==='junctions').length;
- const target=t.attempts.filter(x=>x.status==='target').length;
- const breakdown=[failed?failed+' 种仍有接头报警':'',target?target+' 种未通过目标保留复核':''].filter(Boolean).join('，');
- return '<article class="panel"><div class="row"><h2>B　单处裁剪</h2>'+chip('第六条 · 已评估')+'</div><div class="note quiet"><b>本轮没有可选的 B 方案</b>'+text+(breakdown?'<p class="detail">'+breakdown+'。</p>':'')+'</div><p>原长方案 A 可直接下载。接头明细列出了报警位置和两类最低分。</p></article>';
+function explanation(r) {
+  if(!d.blocked?.length) return '';
+  return '<section><h3>'+t('原长方案为什么仍有报警','Why does A still have alerts?')+'</h3><p class="detail">'+
+    esc(d.blocked.join(t('、',', ')))+t(' 的后面接其他候选都会触发预测报警。一条链只有一个末尾位置，保留原长最多可通过 ',
+    ' cannot be followed by another input without an alert. Only one input can come last. The maximum at full length is ')+
+    r.passed+'/'+r.total+t(' 个接头。',' passing junctions.')+'</p></section>';
 }
-function request(){
- return '<section id="request" hidden><h3>另行评估第六条</h3><p class="detail">只尝试在一条候选的末端减少一个氨基酸，再复核整链与受影响的原目标。评估时可以继续下载 A。</p>'+
- (online?'<button class="primary gap" id="start">开始评估</button>':'<p>在此报告所在目录打开 Linux 终端。指定原长计算用的参考文件和评分环境。完成后重新打开 report.html。</p><div id="ask" class="note quiet gap"><code>mix-junction preview . --reference /path/to/reference.fasta'+(d.backend==='table'?' --scores /path/to/scores.tsv.gz':d.backend==='image'?' --image /path/to/models.sif':'')+'</code></div><button class="gap" id="copy">复制命令</button>')+'</section>';
+function unavailable() {
+  const v=d.review, num=v.attempts.length;
+  const text=v.status==='ineligible'?t('没有符合第六条保护条件的候选。','No input met the protection criteria for rule 6.'):
+    t('评估了 '+num+' 种单处裁剪，本轮未找到同时通过接头和目标复核的方案。',
+    'Of the '+num+' alternatives checked, none passed both junction and target checks.');
+  const f=v.attempts.filter(x=>x.status==='junctions').length, h=v.attempts.filter(x=>x.status==='target').length;
+  const breakdown=[f?t(f+' 种仍有接头报警',f+' with junction alerts'):'',h?t(h+' 种未通过目标保留复核',h+' failed target retention'):''].filter(Boolean).join(' · ');
+  return '<article class="panel"><div class="row"><h2>'+t('B　单处裁剪','B · One trim')+'</h2>'+chip(t('第六条 · 已评估','Rule 6 · Checked'))+
+    '</div><div class="note quiet"><b>'+t('本轮没有可选的 B 方案','No qualifying B found')+'</b>'+text+
+    (breakdown?'<p class="detail">'+breakdown+'</p>':'')+'</div><p>'+t('原长方案 A 可直接下载。接头明细列出了报警位置和两类最低分。',
+    'A remains available. See junction details for alert locations and minimum ranks.')+'</p></article>';
 }
-function paint(){
- const r=d.routes[index], paired=compare&&ready;
- $('batch').textContent=d.title+'   /   '+d.size+' 条候选';
- document.title=d.title+' · 串联方案选择';
- $('record').textContent='　记录 '+d.id;
- $('heading').textContent=paired?'比较原长与裁剪方案':compare?'第六条评估结果':'原长串联结果';
- $('switcher').innerHTML=(d.routes.length>1?d.routes.map((x,i)=>'<button data-idx="'+i+'" aria-pressed="'+(i===index)+'">原长 '+(i+1)+'</button>').join(''):'')+(compare?'<button id="back">返回原长结果</button>':'');
- const view=original(r,paired);
- $('content').innerHTML=(compare?'<div class="grid">'+view+(paired?alternative(r):unavailable())+'</div>':view+request())+
- (paired?evidence(r):'')+explanation()+
- '<section><h3>查看完整记录</h3>'+detail(r,'原长 '+(index+1))+(paired?detail(d.review.route,'备选 B'):'')+'</section>';
- document.querySelectorAll('[data-idx]').forEach(el=>el.onclick=()=>{index=Number(el.dataset.idx);paint();});
- if($('back'))$('back').onclick=()=>{compare=false;paint();};
- if($('see'))$('see').onclick=()=>{
-  if(d.review){compare=true;paint();}
-  else{$('request').hidden=false;$('request').scrollIntoView({block:'nearest'});}
- };
- if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('ask').textContent);$('notice').textContent='已复制，可在终端执行。';}catch{const s=getSelection();s.selectAllChildren($('ask'));$('notice').textContent='已选中，请复制后在终端执行。';}};
- if($('start'))$('start').onclick=async()=>{
-  const btn=$('start');btn.disabled=true;btn.textContent='评估中，请保留本页…';
-  try{const res=await fetch('preview',{method:'POST',headers:{'X-Review':'preview'}});if(!res.ok)throw Error();location.replace(location.pathname);}
-  catch{btn.disabled=false;btn.textContent='重新评估';$('notice').textContent='评估尚未完成，请检查本地任务。原长方案可继续下载。';}
- };
+function request() {
+  const command='mix-junction preview . --lang '+lang+' --reference /path/to/reference.fasta'+
+    (d.backend==='table'?' --scores /path/to/scores.tsv.gz':d.backend==='image'?' --image /path/to/models.sif':'');
+  return '<section id="request"'+(requesting?'':' hidden')+'><h3>'+t('另行评估第六条','Run the optional check')+'</h3><p class="detail">'+
+    t('只尝试在一条候选的末端减少一个氨基酸，再复核整链与受影响的原目标。评估时仍可下载 A。',
+    'Check a one-residue trim at one end of a single input, then review the chain and affected targets. A remains available throughout.')+'</p>'+
+    (online?'<button class="primary gap" id="start"'+(busy?' disabled':'')+'>'+
+      (busy?t('正在评估，请保留本页…','Checking… Keep this page open.'):failed?t('重新评估','Retry'):t('开始评估','Start review'))+'</button>':
+    '<p>'+t('在此报告所在目录打开终端。替换为计算 A 时的文件路径，运行命令后重新打开 report.html。',
+      'Open a terminal in the report directory. Use the same paths as for A, run the command and reopen report.html.')+
+    '</p><div id="ask" class="note quiet gap"><code>'+command+'</code></div><button class="gap" id="copy">'+t('复制命令','Copy command')+'</button>')+'</section>';
 }
+function paint() {
+  const expanded=Array.from(document.querySelectorAll('details[open]'),el=>el.id);
+  const r=d.routes[index], paired=compare&&ready;
+  const title=d.demo?t('三条模拟样例','Three-input simulation'):d.title||t('人源肿瘤候选','Human tumour candidates');
+  document.documentElement.lang=t('zh-CN','en');
+  document.title=title+t(' · 串联方案选择',' · Junction plans');
+  $('brand').textContent=t('Mix 串联设计','Mix Junction Plans');
+  $('batch').textContent=title+'  /  '+d.size+t(' 条候选',d.size===1?' input':' inputs');
+  $('footer').textContent=d.demo?t('界面模拟，不含真实分型、评分或原序列。','UI simulation with placeholder inputs. No HLA data or predictor scores.'):
+    t('通过数来自整链的 I、II 类联合预测。实际免疫应答需要实验验证。',
+    'Counts combine class I and II predictions for the full chain. Immune response requires experimental validation.');
+  $('record').textContent=t('记录 ','Record ')+d.id;
+  $('heading').textContent=paired?t('比较原长与裁剪方案','Compare full-length and trimmed plans'):
+    compare?t('第六条评估结果','Rule 6 results'):t('原长串联结果','Full-length plan');
+  $('switcher').innerHTML=(d.routes.length>1?d.routes.map((x,i)=>'<button data-idx="'+i+'" aria-pressed="'+(i===index)+'">'+t('原长 ','Plan A ')+(i+1)+'</button>').join(''):'')+
+    (compare?'<button id="back">'+t('返回原长结果','Back to A')+'</button>':'');
+  const notice=d.demo?'<div class="note warn"><b>'+t('模拟数据 · 仅供测试界面','Simulation · Interface test only')+'</b>'+
+    t('此处用占位符演示 A 和 B 的选择，数字仅供演示。下载文件为示意文本。','These values and text downloads only illustrate how to choose between A and B.')+'</div>':'';
+  const view=original(r,paired);
+  $('content').innerHTML=notice+(compare?'<div class="grid">'+view+(paired?alternative(r):unavailable())+'</div>':view+request())+
+    (paired?evidence(r):'')+explanation(r)+'<section><h3>'+t('查看完整记录','Full details')+'</h3>'+
+    detail(r,t('原长 ','Plan A ')+(index+1),'original-record')+(paired?detail(d.review.route,t('备选 B','Plan B'),'alternative-record'):'')+'</section>';
+  for(const id of expanded) if($(id)) $(id).open=true;
+  $('notice').textContent=failed?t('评估尚未完成，请检查本地任务。原长方案仍可下载。','Review failed. Check the local process. A is still available.'):'';
+  document.querySelectorAll('[data-lang]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.lang===lang)));
+  document.querySelectorAll('[data-idx]').forEach(el=>el.onclick=()=>{index=Number(el.dataset.idx);paint();});
+  if($('back')) $('back').onclick=()=>{compare=false;paint();};
+  if($('see')) $('see').onclick=()=>{
+    if(d.review){compare=true;paint();}
+    else{requesting=true;$('request').hidden=false;$('request').scrollIntoView({block:'nearest'});}
+  };
+  if($('copy')) $('copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText($('ask').textContent);$('notice').textContent=t('已复制。','Command copied.');}
+    catch{const s=getSelection();s.selectAllChildren($('ask'));$('notice').textContent=t('已选中，请复制后在终端执行。','Selected. Copy the command and run it in your terminal.');}
+  };
+  if($('start')) $('start').onclick=async()=>{
+    if(busy) return;
+    busy=true;failed=false;paint();
+    try{
+      const res=await fetch('preview',{method:'POST',headers:{'X-Review':'preview'}});
+      if(!res.ok) throw Error();
+      location.reload();
+    }catch{busy=false;failed=true;paint();}
+  };
+}
+document.querySelectorAll('[data-lang]').forEach(el=>el.onclick=()=>{
+  lang=el.dataset.lang;
+  if(online) history.replaceState(null,'','#'+lang);
+  paint();
+});
 paint();
 </script>
 </body>
