@@ -1,6 +1,6 @@
 # Mix Junction Plans
 
-English · [简体中文](README.zh-CN.md)　|　[Download the Linux test bundle](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/mix-test-0.1.0rc3.tar.gz) · [Example report](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/compare-en.html)
+English · [简体中文](README.zh-CN.md)　|　[Download the Linux test bundle](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/mix-test-0.1.0rc3.tar.gz) · [Example report](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/compare-en.html) · [PCM evidence data](data/pcm/)
 
 Compare full-length plan A with optional plan B for a set of 1–50 mapped human tumour candidates. The program runs locally on Linux and saves A first. You decide whether to run rule 6 and which FASTA file to keep.
 

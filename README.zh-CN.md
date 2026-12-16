@@ -1,6 +1,6 @@
 # Mix Junction Plans
 
-[English](README.md) · 简体中文　|　[下载 Linux 测试包](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/mix-test-0.1.0rc3.tar.gz) · [下载中文报告](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/compare-zh.html)
+[English](README.md) · 简体中文　|　[下载 Linux 测试包](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/mix-test-0.1.0rc3.tar.gz) · [下载中文报告](https://github.com/zhiran-gif/mix-junction-linux/releases/download/v0.1.0rc3/compare-zh.html) · [PCM 研究数据](data/pcm/)
 
 在 Linux 上为已选定、能映射到人源参考蛋白的肿瘤候选肽生成本地串联方案。输入 1–50 条候选，命令行先交付原长 A。需要比较第六条时再评估备选 B，两份结果可独立下载。网页可离线查看，计算在使用者自己的 Linux 主机完成。
 
